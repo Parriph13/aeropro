@@ -1,0 +1,251 @@
+#include <iostream>
+#include <mysql/mysql.h>
+#include <string>
+#include <cstring>
+
+using namespace std;
+
+
+struct aircraft {
+    int id;
+    string unique_ident;
+    string model;
+    string type;
+    string manufacturer;
+    string country_origin;
+    double length;
+    double wingspan;
+    double mtow;
+};
+
+
+const char* host = "localhost";
+const char* user = "root";
+const char* password = "6384";
+const char* database = "airport";
+
+
+aircraft cad_aircraft() {
+    aircraft new_aircraft;
+
+    cout << "Digite o identificador unico da aeronave: ";
+    getline(cin, new_aircraft.unique_ident);
+
+    cout << "Digite o modelo da aeronave: ";
+    getline(cin, new_aircraft.model);
+
+    char type_input;
+    do {
+        cout << "Qual e o tipo da aeronave? (C) para Civil ou (M) para Militar: ";
+        cin >> type_input;
+        cin.ignore();
+
+        if (type_input == 'C' || type_input == 'c') {
+            new_aircraft.type = "Civil";
+            break;
+        } else if (type_input == 'M' || type_input == 'm') {
+            new_aircraft.type = "Militar";
+            break;
+        } else {
+            cerr << "Tipo invalido. Tente novamente.\n";
+        }
+    } while (true);
+
+    cout << "Digite o fabricante da aeronave: ";
+    getline(cin, new_aircraft.manufacturer);
+
+    cout << "Digite o pais de origem da aeronave: ";
+    getline(cin, new_aircraft.country_origin);
+
+    cout << "Digite o comprimento da aeronave (em metros): ";
+    cin >> new_aircraft.length;
+    cin.ignore();
+
+    cout << "Digite a envergadura da aeronave (em metros): ";
+    cin >> new_aircraft.wingspan;
+    cin.ignore();
+
+    cout << "Digite o peso maximo de decolagem (MTOW) da aeronave (em kg): ";
+    cin >> new_aircraft.mtow;
+    cin.ignore();
+
+    return new_aircraft;
+}
+
+
+void insert_aircraft(MYSQL* conn, const aircraft& ac) {
+    MYSQL_STMT* stmt;
+    MYSQL_BIND bind[8];
+
+    stmt = mysql_stmt_init(conn);
+    if (!stmt) {
+        cerr << "Erro ao inicializar statement: " << mysql_error(conn) << endl;
+        return;
+    }
+
+    const char* query = "INSERT INTO aircraft (unique_ident, model, type, manufacturer, country_origin, length, wingspan, mtow) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+    if (mysql_stmt_prepare(stmt, query, strlen(query))) {
+        cerr << "Erro ao preparar statement: " << mysql_stmt_error(stmt) << endl;
+        mysql_stmt_close(stmt);
+        return;
+    }
+
+    memset(bind, 0, sizeof(bind));
+
+    char ident_buf[100], model_buf[100], type_buf[100], manuf_buf[100], country_buf[100];
+    strncpy(ident_buf, ac.unique_ident.c_str(), sizeof(ident_buf));
+    strncpy(model_buf, ac.model.c_str(), sizeof(model_buf));
+    strncpy(type_buf, ac.type.c_str(), sizeof(type_buf));
+    strncpy(manuf_buf, ac.manufacturer.c_str(), sizeof(manuf_buf));
+    strncpy(country_buf, ac.country_origin.c_str(), sizeof(country_buf));
+
+    bind[0].buffer_type = MYSQL_TYPE_STRING;
+    bind[0].buffer = ident_buf;
+    bind[0].buffer_length = sizeof(ident_buf);
+
+    bind[1].buffer_type = MYSQL_TYPE_STRING;
+    bind[1].buffer = model_buf;
+    bind[1].buffer_length = sizeof(model_buf);
+
+    bind[2].buffer_type = MYSQL_TYPE_STRING;
+    bind[2].buffer = type_buf;
+    bind[2].buffer_length = sizeof(type_buf);
+
+    bind[3].buffer_type = MYSQL_TYPE_STRING;
+    bind[3].buffer = manuf_buf;
+    bind[3].buffer_length = sizeof(manuf_buf);
+
+    bind[4].buffer_type = MYSQL_TYPE_STRING;
+    bind[4].buffer = country_buf;
+    bind[4].buffer_length = sizeof(country_buf);
+
+    bind[5].buffer_type = MYSQL_TYPE_DOUBLE;
+    bind[5].buffer = (char*)&ac.length;
+
+    bind[6].buffer_type = MYSQL_TYPE_DOUBLE;
+    bind[6].buffer = (char*)&ac.wingspan;
+
+    bind[7].buffer_type = MYSQL_TYPE_DOUBLE;
+    bind[7].buffer = (char*)&ac.mtow;
+
+    if (mysql_stmt_bind_param(stmt, bind)) {
+        cerr << "Erro ao fazer bind dos parâmetros: " << mysql_stmt_error(stmt) << endl;
+        mysql_stmt_close(stmt);
+        return;
+    }
+
+    if (mysql_stmt_execute(stmt)) {
+        cerr << "❌ Erro ao executar statement: " << mysql_stmt_error(stmt) << endl;
+    } else {
+        cout << "✅ Aeronave cadastrada com sucesso!" << endl;
+    }
+
+    mysql_stmt_close(stmt);
+}
+
+
+void listar_aeronaves(MYSQL* conn) {
+    MYSQL_STMT* stmt;
+    MYSQL_BIND result[9];
+    aircraft ac;
+
+    stmt = mysql_stmt_init(conn);
+    if (!stmt) {
+        cerr << "Erro ao inicializar statement: " << mysql_error(conn) << endl;
+        return;
+    }
+
+    const char* query = "SELECT id, unique_ident, model, type, manufacturer, country_origin, length, wingspan, mtow FROM aircraft";
+    if (mysql_stmt_prepare(stmt, query, strlen(query))) {
+        cerr << "Erro ao preparar statement: " << mysql_stmt_error(stmt) << endl;
+        mysql_stmt_close(stmt);
+        return;
+    }
+
+    char ident_buf[100], model_buf[100], type_buf[100], manuf_buf[100], country_buf[100];
+    unsigned long ident_len, model_len, type_len, manuf_len, country_len;
+
+    memset(result, 0, sizeof(result));
+
+    result[0].buffer_type = MYSQL_TYPE_LONG;
+    result[0].buffer = (char*)&ac.id;
+
+    result[1].buffer_type = MYSQL_TYPE_STRING;
+    result[1].buffer = ident_buf;
+    result[1].buffer_length = sizeof(ident_buf);
+    result[1].length = &ident_len;
+
+    result[2].buffer_type = MYSQL_TYPE_STRING;
+    result[2].buffer = model_buf;
+    result[2].buffer_length = sizeof(model_buf);
+    result[2].length = &model_len;
+
+    result[3].buffer_type = MYSQL_TYPE_STRING;
+    result[3].buffer = type_buf;
+    result[3].buffer_length = sizeof(type_buf);
+    result[3].length = &type_len;
+
+    result[4].buffer_type = MYSQL_TYPE_STRING;
+    result[4].buffer = manuf_buf;
+    result[4].buffer_length = sizeof(manuf_buf);
+    result[4].length = &manuf_len;
+
+    result[5].buffer_type = MYSQL_TYPE_STRING;
+    result[5].buffer = country_buf;
+    result[5].buffer_length = sizeof(country_buf);
+    result[5].length = &country_len;
+
+    result[6].buffer_type = MYSQL_TYPE_DOUBLE;
+    result[6].buffer = (char*)&ac.length;
+
+    result[7].buffer_type = MYSQL_TYPE_DOUBLE;
+    result[7].buffer = (char*)&ac.wingspan;
+
+    result[8].buffer_type = MYSQL_TYPE_DOUBLE;
+    result[8].buffer = (char*)&ac.mtow;
+
+    if (mysql_stmt_bind_result(stmt, result)) {
+        cerr << "Erro ao fazer bind dos resultados: " << mysql_stmt_error(stmt) << endl;
+        mysql_stmt_close(stmt);
+        return;
+    }
+
+    if (mysql_stmt_execute(stmt)) {
+        cerr << "Erro ao executar SELECT: " << mysql_stmt_error(stmt) << endl;
+        mysql_stmt_close(stmt);
+        return;
+    }
+
+    cout << "\n📋 Lista de aeronaves cadastradas:\n";
+    cout << "-------------------------------------------------------------\n";
+
+    while (mysql_stmt_fetch(stmt) == 0) {
+        cout << "Identificador: " << string(ident_buf, ident_len) << endl;
+        cout << "Modelo: " << string(model_buf, model_len) << endl;
+        cout << "Tipo: " << string(type_buf, type_len) << endl;
+        cout << "Fabricante: " << string(manuf_buf, manuf_len) << endl;
+        cout << "Origem: " << string(country_buf, country_len) << endl;
+        cout << "Comprimento: " << ac.length << " m" << endl;
+        cout << "Envergadura: " << ac.wingspan << " m" << endl;
+        cout << "MTOW: " << ac.mtow << " kg" << endl;
+        cout << "-------------------------------------------------------------\n";
+    }
+
+    mysql_stmt_close(stmt);
+}
+
+
+int main() {
+    MYSQL* conn = mysql_init(NULL);
+
+    if (!mysql_real_connect(conn, host, user, password, database, 0, NULL, 0)) {
+        cerr << "Erro ao conectar ao banco de dados: " << mysql_error(conn) << endl;
+        return 1;
+    }
+    cout << "Conexão bem-sucedida ao banco de dados!" << endl;
+    aircraft new_aircraft = cad_aircraft();
+    insert_aircraft(conn, new_aircraft);
+    listar_aeronaves(conn);
+    mysql_close(conn);
+    return 0;
+}

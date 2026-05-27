@@ -1,0 +1,131 @@
+#include <iostream>
+#include <mysql/mysql.h>
+#include <string>
+
+// Estrutura para armazenar os dados da aeronave
+struct aircraft {
+    int id;
+    string unique_ident;
+    string model;
+    string type;
+    string manufacturer;
+    string country_origin;
+    double length;
+    double wingspan;
+    double mtow;
+};
+
+// Função para conectar ao banco de dados
+MYSQL* conex() {
+    MYSQL* conn = mysql_init(nullptr);
+
+    if (!conn) {
+        std::cerr << "❌ Erro ao inicializar conexão MySQL: " << mysql_error(conn) << std::endl;
+        return nullptr;
+    }
+
+    conn = mysql_real_connect(
+        conn,
+        "localhost",     // Host
+        "root",          // Usuário
+        "6384",          // Senha
+        "airport",       // Banco de dados
+        3306,            // Porta padrão
+        nullptr,         // Socket
+        0                // Flags
+    );
+
+    if (!conn) {
+        std::cerr << "❌ Falha na conexão: " << mysql_error(conn) << std::endl;
+        return nullptr;
+    }
+
+    std::cout << "✅ Conexão bem-sucedida!" << std::endl;
+    return conn;
+}
+
+// Função para cadastrar aeronave e inserir no banco
+void cad_aircraft(MYSQL* conn) {
+    aircraft new_aircraft;
+
+    std::cout << "Digite o identificador único da aeronave: ";
+    std::cin >> new_aircraft.unique_ident;
+    std::cin.ignore();
+    std::cout << "\n";
+
+    std::cout << "Digite o modelo da aeronave: ";
+    std::cin >> new_aircraft.model;
+    std::cin.ignore();
+    std::cout << "\n";
+
+    char type_input;
+    do {
+        std::cout << "Qual é o tipo da aeronave? (C) para Civil ou (M) para Militar: ";
+        std::cin >> type_input;
+        std::cin.ignore();
+        std::cout << "\n";
+
+        if (type_input == 'C' || type_input == 'c') {
+            new_aircraft.type = "Civil";
+            break;
+        } else if (type_input == 'M' || type_input == 'm') {
+            new_aircraft.type = "Militar";
+            break;
+        } else {
+            std::cerr << "Tipo inválido. Tente novamente.\n";
+        }
+    } while (true);
+
+    std::cout << "Digite o fabricante da aeronave: ";
+    std::cin >> new_aircraft.manufacturer;
+    std::cin.ignore();
+    std::cout << "\n";
+
+    std::cout << "Digite o país de origem da aeronave: ";
+    std::cin >> new_aircraft.country_origin;
+    std::cin.ignore();
+    std::cout << "\n";
+
+    std::cout << "Digite o comprimento da aeronave (em metros): ";
+    std::cin >> new_aircraft.length;
+    std::cin.ignore();
+    std::cout << "\n";
+
+    std::cout << "Digite a envergadura da aeronave (em metros): ";
+    std::cin >> new_aircraft.wingspan;
+    std::cin.ignore();
+    std::cout << "\n";
+
+    std::cout << "Digite o peso máximo de decolagem (MTOW) da aeronave (em kg): ";
+    std::cin >> new_aircraft.mtow;
+    std::cin.ignore();
+    std::cout << "\n";
+
+    // Monta a query SQL
+    std::string query = "INSERT INTO aircraft (unique_ident, model, type, manufacturer, country_origin, length, wingspan, mtow) VALUES ('" +
+        new_aircraft.unique_ident + "', '" +
+        new_aircraft.model + "', '" +
+        new_aircraft.type + "', '" +
+        new_aircraft.manufacturer + "', '" +
+        new_aircraft.country_origin + "', " +
+        std::to_string(new_aircraft.length) + ", " +
+        std::to_string(new_aircraft.wingspan) + ", " +
+        std::to_string(new_aircraft.mtow) + ")";
+
+    // Executa a query
+    if (mysql_query(conn, query.c_str())) {
+        std::cerr << "❌ Erro ao inserir dados: " << mysql_error(conn) << std::endl;
+    } else {
+        std::cout << "✅ Aeronave cadastrada com sucesso!" << std::endl;
+    }
+}
+
+// Função principal
+int main() {
+    MYSQL* conn = conex();
+    if (conn) {
+        cad_aircraft(conn);
+        mysql_close(conn);
+    }
+    return 0;
+}

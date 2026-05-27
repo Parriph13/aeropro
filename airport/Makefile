@@ -1,0 +1,102 @@
+=================================================================
+
+VARIÁVEIS DE CONFIGURAÇÃO DO PROJETO C++
+
+=================================================================
+
+Compilador C++
+
+CXX = g++
+
+Diretórios
+
+SRC_DIR = src
+INC_DIR = include
+BUILD_DIR = build
+BIN_DIR = bin
+
+Nome do executável final
+
+TARGET_NAME = airport
+TARGET = $(BIN_DIR)/$(TARGET_NAME)
+
+Flags de compilação
+
+-I$(INC_DIR): Inclui o diretório 'include'
+
+-Wall -Wextra -g: Avisos, extras e flags de debug (essenciais)
+
+-std=c++17: Padrão C++ moderno
+
+CXXFLAGS = -I$(INC_DIR) -Wall -Wextra -g -std=c++17
+
+Flags de Linkagem (Biblioteca MySQL Client)
+
+LDFLAGS = -lmysqlclient
+
+=================================================================
+
+GERAÇÃO DE LISTAS DE ARQUIVOS
+
+=================================================================
+
+Encontra todos os arquivos .cpp no diretório src
+
+O Makefile original listava explicitamente: src/main.cpp src/db.cpp src/aircraft.cpp src/airport.cpp
+
+SRCS = $(wildcard $(SRC_DIR)/*.cpp)
+
+Cria os nomes dos arquivos .o no diretório build
+
+OBJS = $(patsubst $(SRC_DIR)/%.cpp, $(BUILD_DIR)/%.o, $(SRCS))
+
+=================================================================
+
+REGRAS PRINCIPAIS (Targets)
+
+=================================================================
+
+.PHONY: all clean setup run
+
+Regra principal: Cria os diretórios e compila/linka o executável
+
+all: setup $(TARGET)
+
+Cria o executável (Linkagem)
+
+$(TARGET): $(OBJS)
+@echo "================================================="
+@echo "Linkando executável: $@"
+@# '$^' representa todas as dependências (os arquivos .o)
+$(CXX) -o $@ $^ $(LDFLAGS)
+
+Regra de Padrão para Compilar arquivos .cpp em arquivos .o
+
+O Makefile irá compilar qualquer arquivo .cpp no .o correspondente
+
+$(BUILD_DIR)/%.o: $(SRC_DIR)/%.cpp
+@echo "Compilando: $<..."
+@mkdir -p $(BUILD_DIR)
+# Usa $(CXXFLAGS) para incluir todas as flags de compilação
+$(CXX) $(CXXFLAGS) -c $< -o $@
+
+Cria os diretórios necessários (executado primeiro em 'all')
+
+setup:
+@echo "Configurando diretórios..."
+@mkdir -p $(BIN_DIR)
+@mkdir -p $(BUILD_DIR)
+
+Limpa todos os arquivos e diretórios gerados
+
+clean:
+@echo "Limpando arquivos gerados..."
+@rm -rf $(BUILD_DIR) $(BIN_DIR)
+
+Comando auxiliar para compilar e rodar o executável
+
+run: all
+@echo "================================================="
+@echo "Executando: $(TARGET)"
+@./$(TARGET)
+@echo "================================================="
